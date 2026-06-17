@@ -1,0 +1,91 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: elderlink_db
+      POSTGRES_USER: elderlink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elderlink_pass}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elderlink -d elderlink_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: elderlink.settings.prod
+      DATABASE_URL: postgres://elderlink:${POSTGRES_PASSWORD:-elderlink_pass}@db:5432/elderlink_db
+      REDIS_URL: redis://redis:6379/0
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - media_data:/app/media
+      - static_data:/app/staticfiles
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py seed_services &&
+             gunicorn elderlink.wsgi:application
+             --bind 0.0.0.0:8000
+             --workers 4
+             --timeout 120
+             --access-logfile -
+             --error-logfile -"
+
+  celery:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - db
+      - redis
+    environment:
+      DJANGO_SETTINGS_MODULE: elderlink.settings.prod
+      DATABASE_URL: postgres://elderlink:${POSTGRES_PASSWORD:-elderlink_pass}@db:5432/elderlink_db
+      REDIS_URL: redis://redis:6379/0
+    env_file:
+      - .env
+    command: celery -A elderlink worker --loglevel=info --concurrency=4
+
+  celery-beat:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - db
+      - redis
+    environment:
+      DJANGO_SETTINGS_MODULE: elderlink.settings.prod
+      DATABASE_URL: postgres://elderlink:${POSTGRES_PASSWORD:-elderlink_pass}@db:5432/elderlink_db
+      REDIS_URL: redis://redis:6379/0
+    env_file:
+      - .env
+    command: celery -A elderlink beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:
+  static_data:

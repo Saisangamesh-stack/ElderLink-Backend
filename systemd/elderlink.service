@@ -1,0 +1,29 @@
+# /etc/systemd/system/elderlink.service
+[Unit]
+Description=ElderLink Gunicorn WSGI Server
+Requires=elderlink.socket
+After=network.target
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/elderlink
+EnvironmentFile=/opt/elderlink/.env
+ExecStart=/opt/elderlink/venv/bin/gunicorn \
+    elderlink.wsgi:application \
+    --bind unix:/run/elderlink/elderlink.sock \
+    --workers 4 \
+    --worker-class sync \
+    --timeout 120 \
+    --access-logfile /var/log/elderlink/access.log \
+    --error-logfile /var/log/elderlink/error.log
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=5
+PrivateTmp=true
+RuntimeDirectory=elderlink
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

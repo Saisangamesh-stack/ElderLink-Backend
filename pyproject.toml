@@ -1,0 +1,24 @@
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["accounts", "profiles", "catalog", "bookings", "payments", "notifications"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "elderlink.settings.dev"
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "--cov=. --cov-report=term-missing --cov-omit=*/migrations/*,*/tests/*,manage.py,elderlink/celery.py,elderlink/wsgi.py"
+
+[tool.coverage.run]
+omit = ["*/migrations/*", "*/tests/*", "manage.py"]

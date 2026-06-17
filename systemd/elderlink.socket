@@ -1,0 +1,12 @@
+# /etc/systemd/system/elderlink.socket
+[Unit]
+Description=ElderLink Gunicorn Socket
+
+[Socket]
+ListenStream=/run/elderlink/elderlink.sock
+SocketMode=0660
+SocketUser=www-data
+SocketGroup=www-data
+
+[Install]
+WantedBy=sockets.target
